@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Rekomendasi Kunjungan Perpustakaan</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #64748b;
+      --line: #d9e1ec;
+      --primary: #1f6feb;
+      --primary-dark: #185abc;
+      --success: #17803d;
+      --danger: #c62828;
+      --warning: #b7791f;
+      --cyan: #0f766e;
+      --soft: #f8fafc;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .container {
+      width: min(1200px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 48px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 6px; font-size: 30px; line-height: 1.15; }
+    h2 { margin-bottom: 14px; font-size: 21px; }
+    h3 { margin-bottom: 10px; font-size: 16px; }
+    p { line-height: 1.55; }
+
+    .muted { color: var(--muted); font-size: 13px; }
+
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, .tab {
+      min-height: 38px;
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+
+    button:hover, .tab:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    button.secondary, .tab.secondary { background: #64748b; }
+    button.success { background: var(--success); }
+    button.warning { background: var(--warning); }
+    button.danger { background: var(--danger); }
+    button.ghost, .tab.ghost { background: #e8eef7; color: #243244; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .span-3 { grid-column: span 3; }
+    .span-4 { grid-column: span 4; }
+    .span-5 { grid-column: span 5; }
+    .span-6 { grid-column: span 6; }
+    .span-7 { grid-column: span 7; }
+    .span-12 { grid-column: span 12; }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      min-height: 42px;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      outline: none;
+    }
+
+    textarea { min-height: 86px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.13); }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stat {
+      min-height: 118px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: var(--soft);
+    }
+
+    .stat b {
+      display: block;
+      margin: 6px 0;
+      font-size: 28px;
+    }
+
+    .progress {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+
+    .progress span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--primary);
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .step.active { border-color: var(--primary); background: #edf4ff; }
+    .step b { display: block; margin-bottom: 4px; }
+
+    .result {
+      border-left: 4px solid var(--primary);
+      background: #edf4ff;
+    }
+
+    .analysis-box {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .analysis-item {
+      border: 1px solid #c9ddff;
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .analysis-item b {
+      display: block;
+      margin-top: 4px;
+      font-size: 18px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      min-width: 900px;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    .badge {
+      display: inline-flex;
+      min-height: 24px;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.kecil { background: #dcfce7; color: #166534; }
+    .badge.sedang { background: #fef3c7; color: #92400e; }
+    .badge.besar { background: #fee2e2; color: #991b1b; }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.move { background: #dbeafe; color: #1d4ed8; }
+    .badge.wait { background: #fef3c7; color: #92400e; }
+
+    .hidden { display: none !important; }
+    .empty { padding: 28px; color: var(--muted); text-align: center; }
+    canvas { max-height: 310px; }
+
+    @media (max-width: 900px) {
+      .span-3, .span-4, .span-5, .span-6, .span-7, .span-12 { grid-column: span 12; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .row, .stepper, .analysis-box { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="topbar">
+      <div>
+        <h1>Sistem Rekomendasi Kunjungan Perpustakaan</h1>
+        <p class="muted">Fokus alur: input data, analisis cluster, rekomendasi layanan, lalu simpan data rombongan.</p>
+      </div>
+      <nav class="nav">
+        <button class="tab ghost" onclick="scrollToSection('dashboard')">Dashboard</button>
+        <button class="tab ghost" onclick="scrollToSection('form')">Input</button>
+        <button class="tab ghost" onclick="scrollToSection('hasil')">Hasil</button>
+        <button class="tab ghost" onclick="scrollToSection('data')">Data Rombongan</button>
+      </nav>
+    </section>
+
+    <section class="stepper">
+      <div class="step active" id="stepInput"><b>1. Input</b><span class="muted">Data kunjungan</span></div>
+      <div class="step" id="stepAnalisis"><b>2. Analisis</b><span class="muted">Cluster jumlah</span></div>
+      <div class="step" id="stepRekomendasi"><b>3. Rekomendasi</b><span class="muted">Rule-based</span></div>
+      <div class="step" id="stepSimpan"><b>4. Simpan</b><span class="muted">Masuk monitoring</span></div>
+    </section>
+
+    <section id="dashboard" class="grid">
+      <div class="card span-12">
+        <h2>Dashboard Admin</h2>
+        <p class="muted">Statistik hari ini, sisa kapasitas layanan, dan grafik kunjungan rombongan.</p>
+      </div>
+      <div class="stat span-3">
+        <span class="muted">Statistik Hari Ini</span>
+        <b id="statHariIni">0</b>
+        <span class="muted">kunjungan terdaftar</span>
+      </div>
+      <div class="stat span-3">
+        <span class="muted">Sisa Kapasitas Teater</span>
+        <b id="sisaTeater">60</b>
+        <div class="progress"><span id="barTeater"></span></div>
+      </div>
+      <div class="stat span-3">
+        <span class="muted">Sisa Kapasitas Anak</span>
+        <b id="sisaAnak">100</b>
+        <div class="progress"><span id="barAnak"></span></div>
+      </div>
+      <div class="stat span-3">
+        <span class="muted">Sisa Kapasitas Umum</span>
+        <b id="sisaUmum">150</b>
+        <div class="progress"><span id="barUmum"></span></div>
+      </div>
+      <div class="card span-12">
+        <h2>Grafik Kunjungan</h2>
+        <canvas id="chart"></canvas>
+      </div>
+    </section>
+
+    <section id="form" class="grid" style="margin-top:16px">
+      <div class="card span-5">
+        <h2>Form Input Kunjungan Rombongan</h2>
+        <label for="instansi">Nama Instansi</label>
+        <input type="text" id="instansi" required placeholder="Contoh: SMP Negeri 1">
+
+        <label for="kategori">Kategori</label>
+        <select id="kategori" required>
+          <option value="">-- Pilih --</option>
+          <option value="Anak">Anak (TK/SD)</option>
+          <option value="Pelajar">Pelajar (SMP/SMA)</option>
+          <option value="Mahasiswa">Mahasiswa</option>
+          <option value="Umum">Umum</option>
+        </select>
+
+        <div class="row">
+          <div>
+            <label for="jumlah">Jumlah Orang</label>
+            <input type="number" id="jumlah" min="1" required placeholder="Contoh: 35">
+          </div>
+          <div>
+            <label for="tanggal">Tanggal Kunjungan</label>
+            <input type="date" id="tanggal" required>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="jam">Jam Kedatangan</label>
+            <input type="time" id="jam" required>
+          </div>
+          <div>
+            <label for="layanan">Pilihan Layanan</label>
+            <select id="layanan" onchange="toggleTeater()">
+              <option value="Teater">Teater</option>
+              <option value="Anak">Layanan Anak</option>
+              <option value="Umum">Layanan Umum</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="teaterOpsi">
+          <label for="tontonan">Pilih Konten</label>
+          <select id="tontonan">
+            <option value="Film">Film</option>
+            <option value="Dokumenter">Dokumenter</option>
+          </select>
+
+          <label for="surat">Upload Surat (Wajib untuk Teater)</label>
+          <input type="file" id="surat" accept=".pdf,.jpg,.jpeg,.png">
+        </div>
+
+        <label for="catatan">Catatan (Opsional)</label>
+        <textarea id="catatan" placeholder="Tema kunjungan, kebutuhan khusus, atau catatan lain"></textarea>
+
+        <div class="actions">
+          <button onclick="prosesRekomendasi()">Proses Rekomendasi</button>
+          <button class="ghost" onclick="resetForm()">Reset</button>
+        </div>
+      </div>
+
+      <div class="card span-7">
+        <h2>Analisis Sistem</h2>
+        <p>Sistem membaca input, mengelompokkan jumlah rombongan menjadi cluster, lalu memakai aturan rule-based untuk menentukan layanan yang paling sesuai.</p>
+        <div class="analysis-box">
+          <div class="analysis-item"><span class="muted">Cluster Kecil</span><b>&lt;= 30</b></div>
+          <div class="analysis-item"><span class="muted">Cluster Sedang</span><b>31-60</b></div>
+          <div class="analysis-item"><span class="muted">Cluster Besar</span><b>51+</b></div>
+          <div class="analysis-item"><span class="muted">Teater Max</span><b>60</b></div>
+        </div>
+        <div class="card result" id="hasil" style="margin-top:16px">
+          <h2>Halaman Hasil Rekomendasi</h2>
+          <p class="muted">Hasil akan muncul setelah tombol Proses Rekomendasi ditekan.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="data" class="card" style="margin-top:16px">
+      <div class="topbar" style="margin-bottom:12px">
+        <div>
+          <h2>Data Rombongan</h2>
+          <p class="muted">CRUD dan monitoring data kunjungan yang sudah disimpan.</p>
+        </div>
+        <div class="actions">
+          <button class="secondary" onclick="isiContoh()">Isi Contoh</button>
+          <button class="danger" onclick="hapusSemua()">Hapus Semua</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Instansi</th>
+              <th>Kategori</th>
+              <th>Jumlah</th>
+              <th>Jadwal</th>
+              <th>Cluster</th>
+              <th>Rekomendasi</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="dataRombongan"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const kapasitas = { Teater: 60, Anak: 100, Umum: 150 };
+    let chart = null;
+    let editId = null;
+    let hasilTerakhir = null;
+    let rombongan = JSON.parse(localStorage.getItem("pkl_rombongan")) || [];
+
+    function toggleTeater() {
+      document.getElementById("teaterOpsi").classList.toggle("hidden", get("layanan") !== "Teater");
+    }
+
+    function prosesRekomendasi() {
+      const input = ambilInput();
+      const error = validasi(input);
+      if (error) {
+        tampilHasil(`<h2>Halaman Hasil Rekomendasi</h2><p>${escapeHtml(error)}</p>`, false);
+        return;
+      }
+
+      const analisis = analisisData(input);
+      hasilTerakhir = { ...input, ...analisis, id: editId || Date.now(), status: analisis.status };
+
+      setStep("stepRekomendasi");
+      tampilHasil(`
+        <h2>Hasil Rekomendasi</h2>
+        <div class="analysis-box">
+          <div class="analysis-item"><span class="muted">Cluster</span><b>${escapeHtml(analisis.cluster)}</b></div>
+          <div class="analysis-item"><span class="muted">Layanan</span><b>${escapeHtml(labelLayanan(analisis.rekomendasi))}</b></div>
+          <div class="analysis-item"><span class="muted">Sesi</span><b>${escapeHtml(analisis.sesi)}</b></div>
+          <div class="analysis-item"><span class="muted">Status</span><b>${escapeHtml(analisis.status)}</b></div>
+        </div>
+        <p><b>Alasan:</b> ${escapeHtml(analisis.alasan)}</p>
+        <div class="actions">
+          <button class="success" onclick="simpanRombongan()">Simpan</button>
+          <button class="ghost" onclick="resetForm()">Batal</button>
+        </div>
+      `, true);
+      scrollToSection("hasil");
+    }
+
+    function ambilInput() {
+      return {
+        instansi: get("instansi").trim(),
+        kategori: get("kategori"),
+        jumlah: Number(get("jumlah")),
+        tanggal: get("tanggal"),
+        jam: get("jam"),
+        layanan: get("layanan"),
+        tontonan: get("tontonan"),
+        surat: document.getElementById("surat").files[0]?.name || "",
+        catatan: get("catatan").trim()
+      };
+    }
+
+    function validasi(input) {
+      if (!input.instansi) return "Nama instansi wajib diisi.";
+      if (!input.kategori) return "Kategori wajib dipilih.";
+      if (!Number.isInteger(input.jumlah) || input.jumlah < 1) return "Jumlah orang harus berupa angka minimal 1.";
+      if (!input.tanggal) return "Tanggal kunjungan wajib diisi.";
+      if (!input.jam) return "Jam kedatangan wajib diisi.";
+      if (input.layanan === "Teater" && !input.surat && !editId) return "Upload surat wajib untuk pilihan Teater.";
+      return "";
+    }
+
+    function analisisData(input) {
+      setStep("stepAnalisis");
+      const cluster = input.jumlah <= 20 ? "Kecil" : input.jumlah <= 50 ? "Sedang" : "Besar";
+      const jamInt = Number(input.jam.slice(0, 2));
+      const sesi = jamInt < 12 ? "Sesi 1 (09:00)" : "Sesi 2 (12:00)";
+      let rekomendasi = input.layanan;
+      const alasan = [];
+
+      if (input.layanan === "Teater" && input.jumlah > kapasitas.Teater) {
+        rekomendasi = "Umum";
+        alasan.push("Jumlah melebihi kapasitas teater (60 orang).");
+      }
+
+      if (input.kategori === "Anak") {
+        rekomendasi = "Anak";
+        alasan.push("Kategori anak diarahkan ke layanan anak.");
+      }
+
+      const sisa = hitungSisa(input.tanggal, rekomendasi, editId);
+      if (input.jumlah > sisa) {
+        rekomendasi = rekomendasi === "Anak" ? "Umum" : "Umum";
+        alasan.push("Kapasitas layanan pilihan tidak mencukupi, diarahkan ke layanan umum.");
+      }
+
+      if (!alasan.length) {
+        alasan.push("Pilihan layanan sesuai dengan kategori, jumlah, jam, dan sisa kapasitas.");
+      }
+
+      return {
+        cluster,
+        sesi,
+        rekomendasi,
+        alasan: alasan.join(" "),
+        status: rekomendasi === input.layanan ? "Menunggu" : "Direkomendasikan Alih Layanan"
+      };
+    }
+
+    function simpanRombongan() {
+      if (!hasilTerakhir) return;
+
+      if (editId) {
+        rombongan = rombongan.map((item) => item.id === editId ? hasilTerakhir : item);
+      } else {
+        rombongan.push(hasilTerakhir);
+      }
+
+      localStorage.setItem("pkl_rombongan", JSON.stringify(rombongan));
+      setStep("stepSimpan");
+      resetForm(false);
+      hasilTerakhir = null;
+      editId = null;
+      renderSemua();
+      tampilHasil(`<h2>Data Berhasil Disimpan</h2><p>Data rombongan sudah masuk ke monitoring dan dashboard admin.</p>`, true);
+      scrollToSection("data");
+    }
+
+    function renderSemua() {
+      renderDashboard();
+      renderTabel();
+      renderChart();
+    }
+
+    function renderDashboard() {
+      const hariIni = new Date().toISOString().slice(0, 10);
+      document.getElementById("statHariIni").innerText = rombongan.filter((r) => r.tanggal === hariIni).length;
+
+      ["Teater", "Anak", "Umum"].forEach((layanan) => {
+        const terpakai = rombongan
+          .filter((r) => r.tanggal === hariIni && r.rekomendasi === layanan)
+          .reduce((total, r) => total + Number(r.jumlah || 0), 0);
+        const sisa = Math.max(kapasitas[layanan] - terpakai, 0);
+        document.getElementById(`sisa${layanan}`).innerText = sisa;
+        document.getElementById(`bar${layanan}`).style.width = `${Math.min((terpakai / kapasitas[layanan]) * 100, 100)}%`;
+      });
+    }
+
+    function renderTabel() {
+      const rows = rombongan.map((r) => `
+        <tr>
+          <td><b>${escapeHtml(r.instansi)}</b><br><span class="muted">${escapeHtml(r.catatan || "-")}</span></td>
+          <td>${escapeHtml(r.kategori)}</td>
+          <td>${Number(r.jumlah)} orang</td>
+          <td>${formatTanggal(r.tanggal)}<br><span class="muted">${escapeHtml(r.jam)} | ${escapeHtml(r.sesi)}</span></td>
+          <td>${clusterBadge(r.cluster)}</td>
+          <td>${escapeHtml(labelLayanan(r.rekomendasi))}<br><span class="muted">${escapeHtml(r.alasan)}</span></td>
+          <td><span class="badge ${r.status === "Menunggu" ? "wait" : "move"}">${escapeHtml(r.status)}</span></td>
+          <td>
+            <div class="actions">
+              <button class="secondary" onclick="editData(${r.id})">Edit</button>
+              <button class="danger" onclick="hapusData(${r.id})">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+      document.getElementById("dataRombongan").innerHTML = rows || `<tr><td colspan="8"><div class="empty">Belum ada data rombongan.</div></td></tr>`;
+    }
+
+    function renderChart() {
+      const grouped = {};
+      rombongan.forEach((r) => {
+        grouped[r.tanggal] ||= { Kecil: 0, Sedang: 0, Besar: 0 };
+        grouped[r.tanggal][r.cluster] += 1;
+      });
+
+      const labels = Object.keys(grouped).sort();
+      const ctx = document.getElementById("chart");
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Cluster Kecil", data: labels.map((l) => grouped[l].Kecil), backgroundColor: "#17803d" },
+            { label: "Cluster Sedang", data: labels.map((l) => grouped[l].Sedang), backgroundColor: "#b7791f" },
+            { label: "Cluster Besar", data: labels.map((l) => grouped[l].Besar), backgroundColor: "#c62828" }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+
+    function editData(id) {
+      const data = rombongan.find((r) => r.id === id);
+      if (!data) return;
+      editId = id;
+      setValue("instansi", data.instansi);
+      setValue("kategori", data.kategori);
+      setValue("jumlah", data.jumlah);
+      setValue("tanggal", data.tanggal);
+      setValue("jam", data.jam);
+      setValue("layanan", data.layanan);
+      setValue("tontonan", data.tontonan || "Film");
+      setValue("catatan", data.catatan || "");
+      toggleTeater();
+      setStep("stepInput");
+      tampilHasil(`<h2>Edit Data</h2><p>Ubah form lalu tekan Proses Rekomendasi untuk menghitung ulang cluster dan rekomendasi.</p>`, false);
+      scrollToSection("form");
+    }
+
+    function hapusData(id) {
+      if (!confirm("Hapus data rombongan ini?")) return;
+      rombongan = rombongan.filter((r) => r.id !== id);
+      localStorage.setItem("pkl_rombongan", JSON.stringify(rombongan));
+      renderSemua();
+    }
+
+    function hapusSemua() {
+      if (!confirm("Hapus semua data rombongan?")) return;
+      rombongan = [];
+      localStorage.setItem("pkl_rombongan", JSON.stringify(rombongan));
+      renderSemua();
+    }
+
+    function isiContoh() {
+      const today = new Date().toISOString().slice(0, 10);
+      rombongan = [
+        { id: 1, instansi: "TK Harapan Bangsa", kategori: "Anak", jumlah: 18, tanggal: today, jam: "09:00", layanan: "Teater", tontonan: "Film", surat: "surat-tk.pdf", catatan: "Tema literasi anak", cluster: "Kecil", sesi: "Sesi 1 (09:00)", rekomendasi: "Anak", alasan: "Kategori anak diarahkan ke layanan anak.", status: "Direkomendasikan Alih Layanan" },
+        { id: 2, instansi: "SMA Nusantara", kategori: "Pelajar", jumlah: 42, tanggal: today, jam: "10:00", layanan: "Teater", tontonan: "Dokumenter", surat: "surat-sma.pdf", catatan: "", cluster: "Sedang", sesi: "Sesi 1 (09:00)", rekomendasi: "Teater", alasan: "Pilihan layanan sesuai dengan kategori, jumlah, jam, dan sisa kapasitas.", status: "Menunggu" },
+        { id: 3, instansi: "Komunitas Literasi Kota", kategori: "Umum", jumlah: 75, tanggal: today, jam: "13:00", layanan: "Teater", tontonan: "Dokumenter", surat: "surat-komunitas.pdf", catatan: "Diskusi layanan kunjungan", cluster: "Besar", sesi: "Sesi 2 (12:00)", rekomendasi: "Umum", alasan: "Jumlah melebihi kapasitas teater (60 orang).", status: "Direkomendasikan Alih Layanan" }
+      ];
+      localStorage.setItem("pkl_rombongan", JSON.stringify(rombongan));
+      renderSemua();
+    }
+
+    function resetForm(clearResult = true) {
+      ["instansi", "jumlah", "tanggal", "jam", "catatan", "surat"].forEach((id) => setValue(id, ""));
+      setValue("kategori", "");
+      setValue("layanan", "Teater");
+      setValue("tontonan", "Film");
+      editId = null;
+      hasilTerakhir = null;
+      toggleTeater();
+      setStep("stepInput");
+      if (clearResult) tampilHasil(`<h2>Halaman Hasil Rekomendasi</h2><p class="muted">Hasil akan muncul setelah tombol Proses Rekomendasi ditekan.</p>`, false);
+    }
+
+    function hitungSisa(tanggal, layanan, abaikanId) {
+      const terpakai = rombongan
+        .filter((r) => r.tanggal === tanggal && r.rekomendasi === layanan && r.id !== abaikanId)
+        .reduce((total, r) => total + Number(r.jumlah || 0), 0);
+      return kapasitas[layanan] - terpakai;
+    }
+
+    function tampilHasil(html, success) {
+      const el = document.getElementById("hasil");
+      el.innerHTML = html;
+      el.classList.toggle("result", success);
+    }
+
+    function setStep(activeId) {
+      ["stepInput", "stepAnalisis", "stepRekomendasi", "stepSimpan"].forEach((id) => {
+        document.getElementById(id).classList.toggle("active", id === activeId);
+      });
+    }
+
+    function clusterBadge(cluster) {
+      return `<span class="badge ${String(cluster).toLowerCase()}">${escapeHtml(cluster)}</span>`;
+    }
+
+    function labelLayanan(value) {
+      if (value === "Anak") return "Layanan Anak";
+      if (value === "Umum") return "Layanan Umum";
+      return "Teater";
+    }
+
+    function formatTanggal(value) {
+      if (!value) return "-";
+      return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(new Date(value + "T00:00:00"));
+    }
+
+    function scrollToSection(id) {
+      document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function get(id) { return document.getElementById(id).value; }
+    function setValue(id, value) { document.getElementById(id).value = value; }
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      }[char]));
+    }
+
+    toggleTeater();
+    renderSemua();
+  </script>
+</body>
+</html>
